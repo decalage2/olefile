@@ -37,9 +37,9 @@ an OLE file, False otherwise (new in v0.16).
 ::
 
     if olefile.isOleFile('myfile.doc'):
-        # open the file with OleFileIO
+        print('OLE file')
     else:
-        sys.exit('Not an OLE file')
+        print('Not an OLE file')
 
 The first argument of isOleFile can be (new in v0.41):
 
@@ -52,8 +52,7 @@ in bytes containing the file (new in v0.47):
 
 ::
 
-    if olefile.isOleFile(data=file_in_memory):
-        # open the file with OleFileIO
+    print(olefile.isOleFile(data=file_in_memory))
 
 Open an OLE file from disk
 --------------------------
@@ -69,8 +68,8 @@ OleFileIO as a context manager, using the "with" clause:
 
 ::
 
-    with olefile.OleFileIO('myfile.doc') as ole
-        # perform all operations on the ole object
+    with olefile.OleFileIO('myfile.doc') as ole:
+        print(ole.listdir())
 
 This guarantees that the OleFileIO object is closed when exiting
 the with block, even if an exception is triggered.
