@@ -379,13 +379,17 @@ def _clsid(clsid):
 
 def filetime2datetime(filetime):
     """
-    convert FILETIME (64 bits int) to Python datetime.datetime
+    convert FILETIME (64 bits int) to Python datetime.datetime.
+    Returns None if filetime is out of range for datetime.datetime.
     """
-    # TODO: manage exception when microseconds is too large
     # inspired from https://code.activestate.com/recipes/511425-filetime-to-datetime/
     _FILETIME_null_date = datetime.datetime(1601, 1, 1, 0, 0, 0)
-    # log.debug('timedelta days=%d' % (filetime//(10*1000000*3600*24)))
-    return _FILETIME_null_date + datetime.timedelta(microseconds=filetime//10)
+    log.debug('timedelta days=%d' % (filetime // (10 * 1000000 * 3600 * 24)))
+    try:
+        return _FILETIME_null_date + datetime.timedelta(microseconds=filetime // 10)
+    except OverflowError:
+        log.warning('FILETIME value %d out of range for datetime' % filetime)
+        return None
 
 
 
@@ -2298,11 +2302,7 @@ class OleFileIO:
                 if convert_time and property_id not in no_conversion:
                     log.debug('Converting property #%d to python datetime, value=%d=%fs'
                             %(property_id, value, float(value)/10000000))
-                    # convert FILETIME to Python datetime.datetime
-                    # inspired from https://code.activestate.com/recipes/511425-filetime-to-datetime/
-                    _FILETIME_null_date = datetime.datetime(1601, 1, 1, 0, 0, 0)
-                    log.debug('timedelta days=%d' % (value//(10*1000000*3600*24)))
-                    value = _FILETIME_null_date + datetime.timedelta(microseconds=value//10)
+                    value = filetime2datetime(value)
                 else:
                     # legacy code kept for backward compatibility: returns a
                     # number of seconds since Jan 1,1601
@@ -2480,11 +2480,7 @@ class OleFileIO:
                                 if convert_time and property_id not in no_conversion:
                                     log.debug('Converting property #%d to python datetime, value=%d=%fs'
                                               % (property_id, value, float(value) / 10000000))
-                                    # convert FILETIME to Python datetime.datetime
-                                    # inspired from https://code.activestate.com/recipes/511425-filetime-to-datetime/
-                                    _FILETIME_null_date = datetime.datetime(1601, 1, 1, 0, 0, 0)
-                                    log.debug('timedelta days=%d' % (value // (10 * 1000000 * 3600 * 24)))
-                                    value = _FILETIME_null_date + datetime.timedelta(microseconds=value // 10)
+                                    value = filetime2datetime(value)
                                 else:
                                     # legacy code kept for backward compatibility: returns a
                                     # number of seconds since Jan 1,1601
