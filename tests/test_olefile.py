@@ -7,6 +7,7 @@ import unittest
 
 import os, sys
 import io
+import warnings
 from shutil import copy2
 
 # Insert the olefile package relative to this test dir in the sys.path
@@ -207,6 +208,33 @@ class TestOleFileIO(unittest.TestCase):
             # it should raise ValueError:
             with self.assertRaises(ValueError):
                 ole.write_sect(ole.nb_sect - 1, b"x" * size)
+
+    def test_find_mixed_str_bytes_with_path_encoding(self):
+        'Test _find and exists with mixed str/bytes paths and non-ASCII names'
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', BytesWarning)
+            with olefile.OleFileIO(self.ole_file, path_encoding='utf-8') as ole:
+                self.assertTrue(ole.exists('WordDocument'))
+                self.assertTrue(ole.exists(b'WordDocument'))
+                self.assertTrue(ole.exists(['WordDocument']))
+                self.assertTrue(ole.exists([b'WordDocument']))
+                # Non-ASCII entry name: str vs UTF-8 bytes
+                ole.root.kids[0].name = u'\u5f5fTest'
+                self.assertEqual(
+                    ole._find([b'\xe5\xbd\x9ftest']), ole.root.kids[0].sid
+                )
+                ole.root.kids[0].name = b'\xe5\xbd\x9fTest'
+                self.assertEqual(
+                    ole._find([u'\u5f5ftest']), ole.root.kids[0].sid
+                )
+
+    def test_find_bytes_with_default_path_encoding(self):
+        'Test _find and exists accept bytes paths with default path_encoding'
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', BytesWarning)
+            with olefile.OleFileIO(self.ole_file) as ole:
+                self.assertTrue(ole.exists(b'WordDocument'))
+                self.assertTrue(ole.exists([b'WordDocument']))
 
 
 class FileHandleCloseTest(unittest.TestCase):

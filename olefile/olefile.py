@@ -1937,11 +1937,20 @@ class OleFileIO:
         # convert to a list:
         if isinstance(filename, basestring):
             filename = filename.split('/')
+        elif isinstance(filename, bytes):
+            filename = filename.split(b'/')
+        encoding = self.path_encoding or 'utf-8'
         # walk across storage tree, following given path:
         node = self.root
         for name in filename:
+            if isinstance(name, bytes):
+                name = name.decode(encoding, 'replace')
+            name_lower = name.lower()
             for kid in node.kids:
-                if kid.name.lower() == name.lower():
+                kid_name = kid.name
+                if isinstance(kid_name, bytes):
+                    kid_name = kid_name.decode(encoding, 'replace')
+                if kid_name.lower() == name_lower:
                     break
             else:
                 raise IOError("file not found")
