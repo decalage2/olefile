@@ -5,8 +5,10 @@ Tests for olefile
 from __future__ import print_function
 import unittest
 
+import datetime
 import os, sys
 import io
+import struct
 from shutil import copy2
 
 # Insert the olefile package relative to this test dir in the sys.path
@@ -207,6 +209,41 @@ class TestOleFileIO(unittest.TestCase):
             # it should raise ValueError:
             with self.assertRaises(ValueError):
                 ole.write_sect(ole.nb_sect - 1, b"x" * size)
+
+    def test_filetime2datetime_overflow(self):
+        'Test filetime2datetime with valid and out-of-range FILETIME values'
+        valid_ft = 126676143600000000  # 2002-06-03 21:46:00
+        self.assertEqual(
+            olefile.olefile.filetime2datetime(valid_ft),
+            datetime.datetime(2002, 6, 3, 21, 46, 0),
+        )
+        self.assertIsNone(olefile.olefile.filetime2datetime(0xFFFFFFFFFFFFFFFF))
+        self.assertIsNone(olefile.olefile.filetime2datetime(10 ** 25))
+
+    def test_getmtime_getctime_overflow(self):
+        'Test getmtime and getctime return None on out-of-range FILETIME values'
+        with olefile.OleFileIO(self.ole_file) as ole:
+            ole.root.modifyTime = 0xFFFFFFFFFFFFFFFF
+            ole.root.createTime = 0xFFFFFFFFFFFFFFFF
+            self.assertIsNone(ole.root.getmtime())
+            self.assertIsNone(ole.root.getctime())
+
+    def test_getproperties_filetime_overflow(self):
+        'Test getproperties handles out-of-range VT_FILETIME without OverflowError'
+        with open(self.ole_file, 'rb') as f:
+            raw = f.read()
+        # Replace the 2014-04-11 11:15:00 FILETIME bytes with max uint64
+        ft_2014 = struct.pack('<Q', 130416885000000000)
+        self.assertIn(ft_2014, raw)
+        patched = raw.replace(ft_2014, b'\xff' * 8)
+        with olefile.OleFileIO(patched, raise_defects=olefile.DEFECT_INCORRECT) as ole:
+            props = ole.getproperties(
+                '\x05SummaryInformation', convert_time=True, no_conversion=[10]
+            )
+            self.assertIn(12, props)
+            self.assertIsNone(props[12])
+            self.assertIn(13, props)
+            self.assertIsNone(props[13])
 
 
 class FileHandleCloseTest(unittest.TestCase):
