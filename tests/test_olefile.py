@@ -7,6 +7,7 @@ import unittest
 
 import os, sys
 import io
+import struct
 from shutil import copy2
 
 # Insert the olefile package relative to this test dir in the sys.path
@@ -207,6 +208,35 @@ class TestOleFileIO(unittest.TestCase):
             # it should raise ValueError:
             with self.assertRaises(ValueError):
                 ole.write_sect(ole.nb_sect - 1, b"x" * size)
+
+    def _file_with_header_field(self, offset, value):
+        with open(self.ole_file, 'rb') as f:
+            data = bytearray(f.read())
+        struct.pack_into('<H', data, offset, value)
+        return io.BytesIO(bytes(data))
+
+    def test_sector_shift_too_large(self):
+        'Test that a sector shift too large raises OleFileError'
+        for shift in (32, 63, 15000, 0xFFFF):
+            with self.assertRaises(olefile.olefile.OleFileError):
+                olefile.OleFileIO(self._file_with_header_field(30, shift))
+
+    def test_mini_sector_shift_too_large(self):
+        'Test that streams can be read when the mini sector shift is too large'
+        with olefile.OleFileIO(self.ole_file) as ole:
+            expected = [(name, ole.openstream(name).read()) for name in ole.listdir()]
+        # at least one stream must be in the MiniFAT for this test to be useful
+        self.assertTrue(any(len(data) < 4096 for _, data in expected))
+        for shift in (32, 63, 15000, 0xFFFF):
+            with olefile.OleFileIO(self._file_with_header_field(32, shift)) as ole:
+                self.assertIn((olefile.olefile.OleFileError,
+                               'incorrect mini_sector_shift in OLE header'),
+                              ole.parsing_issues)
+                for name, data in expected:
+                    self.assertEqual(ole.openstream(name).read(), data)
+            with self.assertRaises(olefile.olefile.OleFileError):
+                olefile.OleFileIO(self._file_with_header_field(32, shift),
+                                  raise_defects=olefile.DEFECT_INCORRECT)
 
 
 class FileHandleCloseTest(unittest.TestCase):

@@ -1337,6 +1337,10 @@ class OleFileIO:
             self._raise_defect(DEFECT_INCORRECT, "incorrect ByteOrder in OLE header")
             # TODO: add big-endian support for documents created on Mac ?
             # But according to [MS-CFB] ? v20140502, ByteOrder MUST be 0xFFFE.
+        if self.sector_shift > 31:
+            # MS-CFB: must be 9 or 12. No sector can be read with such a size,
+            # and 2**sector_shift may be too large to be formatted in a message.
+            self._raise_defect(DEFECT_FATAL, "incorrect sector_shift in OLE header")
         self.sector_size = 2**self.sector_shift
         log.debug( "Sector Size   = %d bytes (expected: 512 or 4096)" % self.sector_size )
         if self.sector_size not in [512, 4096]:
@@ -1344,6 +1348,14 @@ class OleFileIO:
         if (self.dll_version==3 and self.sector_size!=512) \
         or (self.dll_version==4 and self.sector_size!=4096):
             self._raise_defect(DEFECT_INCORRECT, "sector_size does not match DllVersion in OLE header")
+        if self.mini_sector_shift > 31:
+            # MS-CFB: must be 6. This only affects streams in the MiniFAT, the
+            # others can still be read.
+            self._raise_defect(DEFECT_INCORRECT, "incorrect mini_sector_shift in OLE header")
+            # if no exception is raised, the shift is fixed to 6
+            log.warning('Fixing the mini_sector_shift to 6 (mandatory value) instead of %d' %
+                        self.mini_sector_shift)
+            self.mini_sector_shift = 6
         self.mini_sector_size = 2**self.mini_sector_shift
         log.debug( "MiniFAT Sector Size   = %d bytes (expected: 64)" % self.mini_sector_size )
         if self.mini_sector_size not in [64]:
